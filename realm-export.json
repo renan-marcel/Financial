@@ -1,0 +1,33 @@
+{
+  "realm": "insurance",
+  "enabled": true,
+  "displayName": "Insurance Platform",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "clients": [
+    {
+      "clientId": "proposta-api",
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8081/swagger/*"
+      ],
+      "webOrigins": ["*"]
+    },
+    {
+      "clientId": "contratacao-api",
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8082/swagger/*"
+      ],
+      "webOrigins": ["*"]
+    }
+  ]
+}

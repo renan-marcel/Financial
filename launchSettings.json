@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "Docker Compose": {
+      "commandName": "DockerCompose",
+      "commandVersion": "1.0",
+      "serviceActions": {
+        "propostaservice.api": "StartDebugging",
+        "contratacaoservice.api": "StartDebugging"
+      }
+    }
+  }
+}

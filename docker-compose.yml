@@ -1,0 +1,217 @@
+services:
+
+  seq:
+    image: datalust/seq:2024.3
+    container_name: seq
+    environment:
+      - ACCEPT_EULA=Y
+    ports:
+      - 8089:80
+    networks:
+      - insurance-network
+
+  postgres:
+    image: postgres:16
+    container_name: ${POSTGRES_CONTAINER_NAME}
+    hostname: postgres
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_DB: postgres
+    ports:
+      - "${POSTGRES_EXTERNAL_PORT}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - insurance-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: ${RABBITMQ_CONTAINER_NAME}
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST}
+    ports:
+      - "${RABBITMQ_EXTERNAL_PORT}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT}:15672"
+    networks:
+      - insurance-network
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_port_connectivity"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0.5
+    container_name: keycloak
+    hostname: keycloak
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+      KC_HEALTH_ENABLED: "true"
+      KC_HOSTNAME_URL: "http://localhost:8085"
+      KC_HOSTNAME_ADMIN_URL: "http://localhost:8085"
+    volumes:
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+    ports:
+      - "8085:8080"
+    networks:
+      - insurance-network
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080;echo -e 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3; cat <&3 | grep 'UP' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  propostaservice.api:
+    # API Documentation URLs:
+    # Swagger UI: http://localhost:8081/swagger
+    # Scalar UI: http://localhost:8081/scalar/v1
+    # OpenAPI JSON: http://localhost:8081/api-docs/v1/swagger.json
+    image: ${DOCKER_REGISTRY-}propostaserviceapi
+    container_name: propostaservice-api
+    hostname: propostaservice
+    build:
+      context: .
+      dockerfile: src/PropostaService/PropostaService.Api/Dockerfile
+    environment:
+      # ASP.NET Core Configuration
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:8080
+      
+      # Database Configuration
+      - ConnectionStrings__PropostasDb=Host=${POSTGRES_HOST};Port=${POSTGRES_PORT};Database=${PROPOSTAS_DB_NAME};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Timeout=${DB_CONNECTION_TIMEOUT};
+      
+      # RabbitMQ Configuration
+      - ConnectionStrings__RabbitMQ=amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@${RABBITMQ_HOST}:${RABBITMQ_PORT}${RABBITMQ_VHOST}
+      - RabbitMQ__HostName=${RABBITMQ_HOST}
+      - RabbitMQ__UserName=${RABBITMQ_USER}
+      - RabbitMQ__Password=${RABBITMQ_PASSWORD}
+      - RabbitMQ__Port=${RABBITMQ_PORT}
+      - RabbitMQ__VirtualHost=${RABBITMQ_VHOST}
+      - RabbitMQ__Exchange=${RABBITMQ_EXCHANGE}
+      - RabbitMQ__RoutingKey=${RABBITMQ_ROUTING_KEY}
+      
+      # Serilog Configuration (Console + Seq)
+      - Serilog__MinimumLevel=${LOG_LEVEL}
+      - Serilog__Using__0=Serilog.Sinks.Console
+      - Serilog__Using__1=Serilog.Sinks.Seq
+      - Serilog__Enrich__0=FromLogContext
+      - Serilog__Properties__Application=PropostaService
+      - Serilog__WriteTo__0__Name=Console
+      - Serilog__WriteTo__1__Name=Seq
+      - Serilog__WriteTo__1__Args__serverUrl=http://seq:5341
+      
+      # Logging Configuration
+      - Logging__LogLevel__Default=${LOG_LEVEL}
+      - Logging__LogLevel__Microsoft.AspNetCore=${ASPNETCORE_LOG_LEVEL}
+      
+      # General Configuration
+      - AllowedHosts=*
+
+      # Keycloak Configuration 
+      - KEYCLOAK_AUTHORITY=http://localhost:8085/realms/insurance
+      - KEYCLOAK_SWAGGER_CLIENT_ID=${KEYCLOAK_CLIENT_ID_PROPOSTA}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      seq:
+        condition: service_started
+      keycloak:
+        condition: service_healthy
+    ports:
+      - "${PROPOSTA_SERVICE_PORT}:8080"
+    networks:
+      - insurance-network
+    restart: unless-stopped
+      
+
+  contratacaoservice.api:
+    # API Documentation URLs:
+    # Swagger UI: http://localhost:8082/swagger
+    # Scalar UI: http://localhost:8082/scalar/v1
+    # OpenAPI JSON: http://localhost:8082/api-docs/v1/swagger.json
+    image: ${DOCKER_REGISTRY-}contratacaoserviceapi
+    container_name: contratacaoservice-api
+    hostname: contratacaoservice
+    build:
+      context: .
+      dockerfile: src/ContratacaoService/ContratacaoService.Api/Dockerfile
+    environment:
+      # ASP.NET Core Configuration
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:8080
+      
+      # Database Configuration
+      - ConnectionStrings__ContratacoesDb=Host=${POSTGRES_HOST};Port=${POSTGRES_PORT};Database=${CONTRATACOES_DB_NAME};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Timeout=${DB_CONNECTION_TIMEOUT};
+      
+      # RabbitMQ Configuration
+      - ConnectionStrings__RabbitMQ=amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@${RABBITMQ_HOST}:${RABBITMQ_PORT}${RABBITMQ_VHOST}
+      - RabbitMQ__HostName=${RABBITMQ_HOST}
+      - RabbitMQ__UserName=${RABBITMQ_USER}
+      - RabbitMQ__Password=${RABBITMQ_PASSWORD}
+      - RabbitMQ__Port=${RABBITMQ_PORT}
+      - RabbitMQ__VirtualHost=${RABBITMQ_VHOST}
+      - RabbitMQ__Exchange=${RABBITMQ_EXCHANGE}
+      - RabbitMQ__RoutingKey=${RABBITMQ_ROUTING_KEY}
+      - RabbitMQ__QueueName=${RABBITMQ_QUEUE_NAME}
+      
+      # Serilog Configuration (Console + Seq)
+      - Serilog__MinimumLevel=${LOG_LEVEL}
+      - Serilog__Using__0=Serilog.Sinks.Console
+      - Serilog__Using__1=Serilog.Sinks.Seq
+      - Serilog__Enrich__0=FromLogContext
+      - Serilog__Properties__Application=ContratacaoService
+      - Serilog__WriteTo__0__Name=Console
+      - Serilog__WriteTo__1__Name=Seq
+      - Serilog__WriteTo__1__Args__serverUrl=http://seq:5341
+      
+      # Logging Configuration
+      - Logging__LogLevel__Default=${LOG_LEVEL}
+      - Logging__LogLevel__Microsoft.AspNetCore=${ASPNETCORE_LOG_LEVEL}
+      
+      # General Configuration
+      - AllowedHosts=*
+
+      # Keycloak Configuration   
+      - KEYCLOAK_AUTHORITY=http://localhost:8085/realms/insurance
+      - KEYCLOAK_SWAGGER_CLIENT_ID=${KEYCLOAK_CLIENT_ID_CONTRATACAO}
+      
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      seq:
+        condition: service_started
+      keycloak:
+        condition: service_healthy
+    ports:
+      - "${CONTRATACAO_SERVICE_PORT}:8080"
+    networks:
+      - insurance-network
+    restart: unless-stopped
+
+volumes:
+  pgdata: {}
+
+networks:
+  insurance-network:
+    driver: bridge
+    name: insurance-network

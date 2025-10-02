@@ -1,0 +1,58 @@
+services:
+  postgres:
+    environment:
+      # Enable logging for development
+      - POSTGRES_LOG_STATEMENT=all
+      - POSTGRES_LOG_MIN_DURATION_STATEMENT=0
+    ports:
+      # Expose different port for local development
+      - "5433:5432"
+
+  rabbitmq:
+    environment:
+      # Enable more verbose logging for development
+      - RABBITMQ_LOG_LEVEL=debug
+    ports:
+      # Expose different ports for local development
+      - "5673:5672"
+      - "15673:15672"
+      
+  propostaservice.api:
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_HTTP_PORTS=8080
+      - ASPNETCORE_HTTPS_PORTS=8081
+      # Override for development debugging
+      - Serilog__MinimumLevel=Debug
+      - Logging__LogLevel__Default=Debug
+      - Logging__LogLevel__Microsoft.EntityFrameworkCore=Information
+      # Use different external ports for development
+      - ConnectionStrings__PropostasDb=Host=${POSTGRES_HOST};Port=${POSTGRES_PORT};Database=${PROPOSTAS_DB_NAME};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Timeout=${DB_CONNECTION_TIMEOUT};
+    ports:
+      - "8080"
+      - "8081"
+    volumes:
+      - ${APPDATA}/Microsoft/UserSecrets:/home/app/.microsoft/usersecrets:ro
+      - ${APPDATA}/Microsoft/UserSecrets:/root/.microsoft/usersecrets:ro
+      - ${APPDATA}/ASP.NET/Https:/home/app/.aspnet/https:ro
+      - ${APPDATA}/ASP.NET/Https:/root/.aspnet/https:ro
+      
+  contratacaoservice.api:
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_HTTP_PORTS=8080
+      - ASPNETCORE_HTTPS_PORTS=8081
+      # Override for development debugging
+      - Serilog__MinimumLevel=Debug
+      - Logging__LogLevel__Default=Debug
+      - Logging__LogLevel__Microsoft.EntityFrameworkCore=Information
+      # Use same host references as production
+      - ConnectionStrings__ContratacoesDb=Host=${POSTGRES_HOST};Port=${POSTGRES_PORT};Database=${CONTRATACOES_DB_NAME};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Timeout=${DB_CONNECTION_TIMEOUT};
+    ports:
+      - "8080"
+      - "8081"
+    volumes:
+      - ${APPDATA}/Microsoft/UserSecrets:/home/app/.microsoft/usersecrets:ro
+      - ${APPDATA}/Microsoft/UserSecrets:/root/.microsoft/usersecrets:ro
+      - ${APPDATA}/ASP.NET/Https:/home/app/.aspnet/https:ro
+      - ${APPDATA}/ASP.NET/Https:/root/.aspnet/https:ro

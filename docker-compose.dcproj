@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" Sdk="Microsoft.Docker.Sdk">
+  <PropertyGroup Label="Globals">
+    <ProjectVersion>2.1</ProjectVersion>
+    <DockerTargetOS>Linux</DockerTargetOS>
+    <ProjectGuid>81dded9d-158b-e303-5f62-77a2896d2a5a</ProjectGuid>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include=".docs\API-DOCUMENTATION.md" />
+    <None Include=".docs\DATABASE-MIGRATIONS.md" />
+    <None Include=".docs\DOCKER-NETWORKING.md" />
+    <None Include=".docs\ENVIRONMENT-CONFIG.md" />
+    <None Include=".docs\README.md" />
+    <None Include=".env" />
+    <None Include=".github\workflows\dotnet-ci.yml" />
+    <None Include=".gitignore" />
+    <None Include="API-DOCUMENTATION.md" />
+    <None Include="DATABASE-MIGRATIONS.md" />
+    <None Include="docker-compose.override.yml">
+      <DependentUpon>docker-compose.yml</DependentUpon>
+    </None>
+    <None Include="docker-compose.yml" />
+    <None Include="DOCKER-NETWORKING.md" />
+    <None Include="ENVIRONMENT-CONFIG.md" />
+  </ItemGroup>
+</Project>
